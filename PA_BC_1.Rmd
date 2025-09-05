@@ -1,0 +1,128 @@
+---
+title: "PA_BC_1"
+author: "BC"
+date: "2025-09-04"
+output: pdf_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+library(tidyverse)
+
+```
+
+## loading data
+
+```{r 'import-dataset', message=FALSE}
+url <- "https://d396qusza40orc.cloudfront.net/repdata%2Fdata%2Factivity.zip"
+zipfile <- "activity.zip"
+datafile <- "activity.csv"
+if (!file.exists(zipfile)) download.file(url, zipfile)
+if (!file.exists(datafile)) unzip(zipfile)
+if (!exists("da")) da <- read.csv(datafile)
+```
+
+## Histogram of the total number of steps taken each day
+
+```{r 'histo'}
+
+da_1 = da %>% 
+  mutate(
+    day = weekdays(as.Date(da$date))
+    ,date = as.Date(date),
+         time = as.POSIXct(formatC(interval,width=4,flag="0"), format="%H%M")) 
+  
+
+daily_total_steps = 
+  da_1 %>% group_by(date) %>% 
+  summarise(total_steps = sum(steps, na.rm = T)) %>% 
+  ungroup()
+
+hist(daily_total_steps$total_steps,
+     xlab = "steps",
+     main = "The total number of steps taken each day")
+```
+
+
+```{r 'mean and median'}
+
+mean_daily = mean(daily_total_steps$total_steps, na.rm = T)
+
+median_daily = mean(daily_total_steps$total_steps, na.rm = T)
+
+print(paste0("Daily mean step number is ", round(mean_daily), " \n"))
+
+print(paste0("Daily median step number is ", round(median_daily)))
+```
+
+```{r}
+meanInt = da_1 %>% 
+  group_by(interval) %>% 
+  summarise(mean_steps = mean(steps, na.rm = T)) %>% 
+  mutate(timep = as.POSIXct(formatC(interval,width=4,flag="0"), format="%H%M")) %>% ungroup()
+
+plot(meanInt$timep, meanInt$mean_steps, type="l", xlab="interval",
+     ylab="mean of steps", main="Average number of steps")
+```
+
+## 5-minute interval that contains the maximum number of steps, on average
+
+```{r "max steps"}
+max_mean_stpes = meanInt %>% filter(mean_steps == max(mean_steps))
+
+print(paste0("The interval with max mean steps is ", max_mean_stpes$interval))
+```
+
+
+## imputing missing data
+
+I filled the NAs with mean value of each interval.
+
+```{r}
+da_2 = 
+  da_1 %>% 
+  mutate(
+    across(all_of(c("steps")), 
+           ~replace(., is.na(.), mean(., na.rm = TRUE))), 
+              .by = c(interval))
+```
+
+
+## Histogram of the total number of steps taken each day after missing values are imputed
+
+The distribution's shape approximate a normal distribution, while the original one is more right-skewed.
+
+
+```{r}
+daily_total_steps_2 = 
+  da_2 %>% group_by(date) %>% 
+  summarise(total_steps = sum(steps, na.rm = T)) %>% 
+  ungroup()
+
+hist(daily_total_steps_2$total_steps,
+     xlab = "steps",
+     main = "The total number of steps taken each day")
+```
+
+
+## Panel plot comparing the average number of steps taken per 5-minute interval across weekdays and weekends
+
+On average, the weekday steps have a higher peak at around 250 steps when compared to the weekend. 
+
+```{r}
+panel_data = 
+  da_2 %>%
+  mutate(daytype = if_else(day %in% c("Saturday", "Sunday"), "Weekend", "Weekday")) %>% 
+  group_by(daytype, interval) %>%
+  summarise(mean_steps = mean(steps, na.rm = T))  %>% ungroup()  %>% 
+  mutate(timep = as.POSIXct(formatC(interval,width=4,flag="0"), format="%H%M"))
+
+p = ggplot(data = panel_data, aes(x = timep, y = mean_steps)) + 
+  geom_line() + labs(title = " Time Series Plot of Average Steps per Interval: weekdays vs. weekends", x = "Interval", y = "Average Number of Steps") + facet_grid(daytype ~ .)
+
+p
+```
+
+
+
+
